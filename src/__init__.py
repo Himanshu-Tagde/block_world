@@ -1,0 +1,1 @@
+"""Territory Survival game package."""
