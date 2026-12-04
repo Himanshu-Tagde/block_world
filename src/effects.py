@@ -3,6 +3,7 @@
 import math
 import random
 import struct
+import sys
 import wave
 from pathlib import Path
 from typing import Dict, List, Tuple
@@ -61,11 +62,15 @@ class SoundManager:
         self._init_sounds()
 
     def _init_sounds(self) -> None:
+        if sys.platform == "emscripten":
+            # Browser WebAudio in pygbag does not support these procedural WAV files reliably
+            self.available = False
+            return
         try:
             if not pygame.mixer.get_init():
                 pygame.mixer.init(frequency=22050, size=-16, channels=1, buffer=512)
             self.available = True
-        except pygame.error:
+        except Exception:
             self.available = False
             return
 

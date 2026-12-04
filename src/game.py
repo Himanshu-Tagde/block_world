@@ -2,6 +2,7 @@
 
 import asyncio
 import random
+import sys
 from typing import List, Optional, Tuple
 import pygame
 import config
@@ -32,10 +33,13 @@ class Game:
         if not headless:
             pygame.init()
             pygame.display.set_caption(config.GAME_TITLE)
-            self.screen = pygame.display.set_mode(
-                (config.DEFAULT_WINDOW_WIDTH, config.DEFAULT_WINDOW_HEIGHT),
-                pygame.RESIZABLE,
-            )
+            if sys.platform == "emscripten":
+                self.screen = pygame.display.set_mode((1280, 720))
+            else:
+                self.screen = pygame.display.set_mode(
+                    (config.DEFAULT_WINDOW_WIDTH, config.DEFAULT_WINDOW_HEIGHT),
+                    pygame.RESIZABLE,
+                )
             self.clock = pygame.time.Clock()
         else:
             self.screen = None
