@@ -1,9 +1,16 @@
 """Menus, overlays, animated buttons, instructions, and settings screens."""
 
 import math
-from typing import List, Tuple
+import sys
+from typing import List, Optional, Tuple
 import pygame
 import config
+
+
+def _make_font(size: int, bold: bool = True) -> pygame.font.Font:
+    if sys.platform == "emscripten":
+        return pygame.font.Font(None, size + 4)
+    return pygame.font.SysFont("consolas", size, bold=bold)
 
 
 def _lerp_color(
@@ -89,12 +96,13 @@ class MenuManager:
     """Renders and handles events for Main Menu, Instructions, Settings, Pause, Game Over, Victory."""
 
     def __init__(self) -> None:
-        self.font_title = pygame.font.SysFont("consolas", 46, bold=True)
-        self.font_subtitle = pygame.font.SysFont("consolas", 22, bold=True)
-        self.font_button = pygame.font.SysFont("consolas", 19, bold=True)
-        self.font_body = pygame.font.SysFont("consolas", 16)
-        self.font_small = pygame.font.SysFont("consolas", 13, bold=True)
-        self.font_stat_val = pygame.font.SysFont("consolas", 24, bold=True)
+        self.font_title = _make_font(46, bold=True)
+        self.font_subtitle = _make_font(22, bold=True)
+        self.font_button = _make_font(19, bold=True)
+        self.font_body = _make_font(16, bold=False)
+        self.font_small = _make_font(13, bold=True)
+        self.font_stat_val = _make_font(24, bold=True)
+        self._overlay_surf: Optional[pygame.Surface] = None
 
         self.main_buttons = [
             Button("START GAME", "start", accent=True),
@@ -331,9 +339,11 @@ class MenuManager:
             btn.draw(screen, self.font_button)
 
     def _draw_overlay_backdrop(self, screen: pygame.Surface) -> None:
-        overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
-        overlay.fill((6, 8, 14, 195))
-        screen.blit(overlay, (0, 0))
+        size = screen.get_size()
+        if self._overlay_surf is None or self._overlay_surf.get_size() != size:
+            self._overlay_surf = pygame.Surface(size, pygame.SRCALPHA)
+            self._overlay_surf.fill((6, 8, 14, 195))
+        screen.blit(self._overlay_surf, (0, 0))
 
     def draw_pause_menu(self, screen: pygame.Surface) -> None:
         self._draw_overlay_backdrop(screen)

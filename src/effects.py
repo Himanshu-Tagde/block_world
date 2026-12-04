@@ -185,6 +185,8 @@ class EffectsManager:
         self.shockwaves: List[List[object]] = []  # [wx, wy, max_r, timer, duration, color]
         self.flash_alpha: float = 0.0
         self.flash_color: Tuple[int, int, int] = config.COLOR_PLAYER_BODY
+        self._ripple_surf: pygame.Surface | None = None
+        self._flash_surf: pygame.Surface | None = None
 
     def clear(self) -> None:
         self.texts.clear()
@@ -298,7 +300,9 @@ class EffectsManager:
                 surface.blit(ring_surf, (int(wx) - radius - 3, int(wy) - radius - 3))
         if self.capture_ripples:
             cs = config.CELL_SIZE
-            ripple_surf = pygame.Surface((cs, cs), pygame.SRCALPHA)
+            if self._ripple_surf is None:
+                self._ripple_surf = pygame.Surface((cs, cs), pygame.SRCALPHA)
+            ripple_surf = self._ripple_surf
             for gx, gy, delay, timer, duration in self.capture_ripples:
                 if delay > 0.0:
                     continue
@@ -311,6 +315,8 @@ class EffectsManager:
         for t in self.texts:
             t.draw(surface, font)
         if self.flash_alpha > 1.0:
-            overlay = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
-            overlay.fill((*self.flash_color, int(self.flash_alpha)))
-            surface.blit(overlay, (0, 0))
+            size = surface.get_size()
+            if self._flash_surf is None or self._flash_surf.get_size() != size:
+                self._flash_surf = pygame.Surface(size, pygame.SRCALPHA)
+            self._flash_surf.fill((*self.flash_color, int(self.flash_alpha)))
+            surface.blit(self._flash_surf, (0, 0))

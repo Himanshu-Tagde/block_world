@@ -1,9 +1,19 @@
 """In-game HUD and optimized world renderer."""
 
 import math
-from typing import Tuple
+import sys
+from typing import Dict, Tuple
 import pygame
 import config
+
+IS_WEB = sys.platform == "emscripten"
+
+
+def _make_font(size: int, bold: bool = True) -> pygame.font.Font:
+    """Use built-in font on web/emscripten for instant startup; Consolas on desktop."""
+    if IS_WEB:
+        return pygame.font.Font(None, size + 4)
+    return pygame.font.SysFont("consolas", size, bold=bold)
 
 
 class WorldRenderer:
@@ -13,7 +23,21 @@ class WorldRenderer:
         self.world_surface = pygame.Surface((config.WORLD_WIDTH, config.WORLD_HEIGHT))
         self.territory_surface = pygame.Surface((config.WORLD_WIDTH, config.WORLD_HEIGHT))
         self.grid_surface = self._build_grid_surface()
-        self.popup_font = pygame.font.SysFont("consolas", 18, bold=True)
+        self.popup_font = _make_font(18, bold=True)
+        self._glow_cache: Dict[Tuple[int, Tuple[int, int, int], int], pygame.Surface] = {}
+
+    def _get_glow_surface(
+        self, radius: int, color: Tuple[int, int, int], alpha: int
+    ) -> pygame.Surface:
+        key = (radius, color, alpha)
+        surf = self._glow_cache.get(key)
+        if surf is None:
+            surf = pygame.Surface((radius * 2, radius * 2), pygame.SRCALPHA)
+            pygame.draw.circle(surf, (*color, alpha), (radius, radius), radius)
+            if len(self._glow_cache) > 64:
+                self._glow_cache.clear()
+            self._glow_cache[key] = surf
+        return surf
 
     def _build_grid_surface(self) -> pygame.Surface:
         """Pre-render subtle grid lines and sector crosshairs once for 60 FPS performance."""
@@ -280,9 +304,8 @@ class WorldRenderer:
                     if player.boost_timer > 0
                     else config.COLOR_PLAYER_BODY
                 )
-                glow_surf = pygame.Surface((glow_r * 2, glow_r * 2), pygame.SRCALPHA)
-                pygame.draw.circle(
-                    glow_surf, (*glow_col, 85 if player.boost_timer > 0 else 65), (glow_r, glow_r), glow_r
+                glow_surf = self._get_glow_surface(
+                    glow_r, glow_col, 85 if player.boost_timer > 0 else 65
                 )
                 self.world_surface.blit(glow_surf, (pcx - glow_r, pcy - glow_r))
 
@@ -300,8 +323,7 @@ class WorldRenderer:
             pulse = 1.0 + 0.1 * math.sin(enemy.pulse_timer * 5.0)
             if glow_effects:
                 glow_r = int(13 * pulse)
-                glow_surf = pygame.Surface((glow_r * 2, glow_r * 2), pygame.SRCALPHA)
-                pygame.draw.circle(glow_surf, (*enemy.color, 60), (glow_r, glow_r), glow_r)
+                glow_surf = self._get_glow_surface(glow_r, enemy.color, 60)
                 self.world_surface.blit(glow_surf, (ecx - glow_r, ecy - glow_r))
 
             if enemy.enemy_type == "hunter":
@@ -362,6 +384,9 @@ class WorldRenderer:
 
         if dest_w == config.WORLD_WIDTH and dest_h == config.WORLD_HEIGHT:
             screen.blit(self.world_surface, (dest_x, dest_y))
+        elif IS_WEB:
+            scaled = pygame.transform.scale(self.world_surface, (dest_w, dest_h))
+            screen.blit(scaled, (dest_x, dest_y))
         else:
             scaled = pygame.transform.smoothscale(self.world_surface, (dest_w, dest_h))
             screen.blit(scaled, (dest_x, dest_y))
@@ -373,9 +398,9 @@ class HUD:
     """Draws the detailed, smoothly animated top arcade status bar."""
 
     def __init__(self) -> None:
-        self.font_label = pygame.font.SysFont("consolas", 12, bold=True)
-        self.font_value = pygame.font.SysFont("consolas", 20, bold=True)
-        self.font_small = pygame.font.SysFont("consolas", 13, bold=True)
+        self.font_label = _make_font(12, bold=True)
+        self.font_value = _make_font(20, bold=True)
+        self.font_small = _make_font(13, bold=True)
         self.display_pct: float = 0.0
         self.pause_rect: pygame.Rect = pygame.Rect(0, 0, 0, 0)
         self.emp_rect: pygame.Rect = pygame.Rect(0, 0, 0, 0)
