@@ -34,7 +34,7 @@ A fast-paced 2D arcade territory-capture survival game built with **Python 3.11+
 
 4. Install dependencies:
    ```cmd
-   pip install -r requirements.txt
+   pip install -r requirements-desktop.txt
    ```
 
 ---
@@ -84,7 +84,7 @@ territory_survival/
 ├── main.py                  # Entry point
 ├── config.py                # Grid, colors, level configs, scoring constants
 ├── settings.json            # Saved settings & high score
-├── requirements.txt         # Python dependencies
+├── requirements-desktop.txt # Python dependencies (desktop)
 ├── assets/
 │   └── sounds/              # Auto-generated retro WAV sound effects
 ├── src/
