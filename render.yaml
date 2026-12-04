@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: neon-territory-survival
+    runtime: static
+    buildCommand: ""
+    staticPublishPath: build/web
