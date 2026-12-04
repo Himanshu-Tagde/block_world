@@ -182,6 +182,7 @@ class EffectsManager:
         self.texts: List[FloatingText] = []
         self.particles: List[Particle] = []
         self.capture_ripples: List[List[float]] = []  # [gx, gy, delay, timer, duration]
+        self.shockwaves: List[List[object]] = []  # [wx, wy, max_r, timer, duration, color]
         self.flash_alpha: float = 0.0
         self.flash_color: Tuple[int, int, int] = config.COLOR_PLAYER_BODY
 
@@ -189,7 +190,19 @@ class EffectsManager:
         self.texts.clear()
         self.particles.clear()
         self.capture_ripples.clear()
+        self.shockwaves.clear()
         self.flash_alpha = 0.0
+
+    def spawn_shockwave(
+        self,
+        world_x: float,
+        world_y: float,
+        max_radius: float = 160.0,
+        color: Tuple[int, int, int] = config.COLOR_EMP,
+        duration: float = 0.42,
+    ) -> None:
+        """Spawn an expanding neon shockwave ring."""
+        self.shockwaves.append([world_x, world_y, max_radius, 0.0, duration, color])
 
     def spawn_capture_wave(
         self,
@@ -259,10 +272,30 @@ class EffectsManager:
                 if r[3] < r[4]:
                     alive_ripples.append(r)
         self.capture_ripples = alive_ripples
+        alive_waves: List[List[object]] = []
+        for w in self.shockwaves:
+            w[3] = float(w[3]) + dt
+            if float(w[3]) < float(w[4]):
+                alive_waves.append(w)
+        self.shockwaves = alive_waves
         if self.flash_alpha > 0:
             self.flash_alpha = max(0.0, self.flash_alpha - 220.0 * dt)
 
     def draw(self, surface: pygame.Surface, font: pygame.font.Font) -> None:
+        if self.shockwaves:
+            for wx, wy, max_r, timer, duration, color in self.shockwaves:
+                ratio = min(1.0, float(timer) / float(duration))
+                radius = max(4, int(float(max_r) * (1.0 - (1.0 - ratio) ** 2)))
+                alpha = max(0, min(230, int(230 * (1.0 - ratio))))
+                ring_surf = pygame.Surface((radius * 2 + 6, radius * 2 + 6), pygame.SRCALPHA)
+                pygame.draw.circle(
+                    ring_surf,
+                    (*color, alpha),  # type: ignore[arg-type]
+                    (radius + 3, radius + 3),
+                    radius,
+                    max(2, int(6 * (1.0 - ratio))),
+                )
+                surface.blit(ring_surf, (int(wx) - radius - 3, int(wy) - radius - 3))
         if self.capture_ripples:
             cs = config.CELL_SIZE
             ripple_surf = pygame.Surface((cs, cs), pygame.SRCALPHA)

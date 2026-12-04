@@ -190,6 +190,28 @@ class WorldRenderer:
                     ]
                     pygame.draw.polygon(self.territory_surface, config.COLOR_TERRAIN_BONUS, pts)
                     pygame.draw.circle(self.territory_surface, (255, 250, 200), (cx_p, cy_p), 2)
+                elif t_type == config.TERRAIN_FREEZE:
+                    cx_p, cy_p = px + cs // 2, py + cs // 2
+                    pygame.draw.circle(
+                        self.territory_surface, (18, 44, 72), (cx_p, cy_p), 8
+                    )
+                    pygame.draw.circle(
+                        self.territory_surface, config.COLOR_TERRAIN_FREEZE, (cx_p, cy_p), 6, 2
+                    )
+                    pygame.draw.line(
+                        self.territory_surface,
+                        (225, 250, 255),
+                        (cx_p - 4, cy_p),
+                        (cx_p + 4, cy_p),
+                        1,
+                    )
+                    pygame.draw.line(
+                        self.territory_surface,
+                        (225, 250, 255),
+                        (cx_p, cy_p - 4),
+                        (cx_p, cy_p + 4),
+                        1,
+                    )
 
         territory.surface_dirty = False
 
@@ -202,6 +224,7 @@ class WorldRenderer:
         effects,
         show_grid: bool = True,
         glow_effects: bool = True,
+        freeze_timer: float = 0.0,
     ) -> pygame.Rect:
         """Render world to offscreen surface and blit centered onto screen."""
         if territory.surface_dirty:
@@ -308,6 +331,14 @@ class WorldRenderer:
                 pygame.draw.circle(self.world_surface, enemy.color, (ecx, ecy), 8)
                 pygame.draw.circle(self.world_surface, (255, 235, 190), (ecx, ecy), 3)
 
+            if enemy.stun_timer > 0.0 or freeze_timer > 0.0:
+                ring_col = (
+                    config.COLOR_TERRAIN_FREEZE
+                    if freeze_timer > 0.0
+                    else config.COLOR_EMP
+                )
+                pygame.draw.circle(self.world_surface, ring_col, (ecx, ecy), 12, 2)
+
         # Draw particles, floating score popups, and flashes
         effects.draw(self.world_surface, self.popup_font)
 
@@ -359,6 +390,8 @@ class HUD:
         lives: int,
         combo: int = 0,
         overdrive_timer: float = 0.0,
+        emp_charges: int = 0,
+        freeze_timer: float = 0.0,
     ) -> None:
         # Smoothly glide the displayed territory percentage
         self.display_pct += (territory_pct - self.display_pct) * 0.18
@@ -403,15 +436,37 @@ class HUD:
         )
         screen.blit(pct_label, (bar_x + 2, 12))
 
-        # Combo / Overdrive live badges above/beside progress bar
-        badge_x = bar_x + bar_w + 14
-        if overdrive_timer > 0.0:
+        # Combo / Overdrive / Freeze live badges above/beside progress bar
+        badge_x = bar_x + bar_w + 12
+        if freeze_timer > 0.0:
+            self._draw_badge(
+                screen, badge_x, 18, f"FREEZE {freeze_timer:.1f}s", config.COLOR_TERRAIN_FREEZE
+            )
+            badge_x += 116
+        elif overdrive_timer > 0.0:
             self._draw_badge(
                 screen, badge_x, 18, f"OVERDRIVE {overdrive_timer:.1f}s", config.COLOR_TEXT_GOLD
             )
             badge_x += 136
         elif combo > 1:
             self._draw_badge(screen, badge_x, 18, f"COMBO x{combo}", config.COLOR_TEXT_SUCCESS)
+
+        # EMP charges indicator (left of Lives)
+        emp_x = win_w - 318
+        if emp_x > bar_x + bar_w + 8:
+            emp_rect = pygame.Rect(emp_x, 10, 94, 44)
+            pygame.draw.rect(screen, (20, 26, 44), emp_rect, border_radius=8)
+            pygame.draw.rect(screen, (40, 56, 90), emp_rect, 1, border_radius=8)
+            emp_lbl = self.font_label.render("EMP [SPC]", True, config.COLOR_TEXT_SECONDARY)
+            screen.blit(emp_lbl, (emp_x + 10, 14))
+            for i in range(config.EMP_MAX_CHARGES):
+                ex = emp_x + 20 + i * 24
+                ey = 40
+                if i < emp_charges:
+                    pygame.draw.circle(screen, config.COLOR_EMP, (ex, ey), 6)
+                    pygame.draw.circle(screen, (240, 225, 255), (ex, ey), 2)
+                else:
+                    pygame.draw.circle(screen, (45, 52, 72), (ex, ey), 6, 1)
 
         # Bar track
         pygame.draw.rect(

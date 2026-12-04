@@ -261,17 +261,17 @@ class MenuManager:
                 config.COLOR_TEXT_GOLD,
                 [
                     ("W A S D / Arrows  -  Steer smoothly across the arena", config.COLOR_TEXT_PRIMARY),
+                    ("SPACE  -  Trigger EMP Shockwave (stuns nearby enemies)", config.COLOR_EMP),
                     ("Close a loop back to your zone to capture enclosed territory", config.COLOR_TEXT_PRIMARY),
-                    ("Reach target % (20% -> 80%) across 5 progressive levels", config.COLOR_TEXT_PRIMARY),
                 ],
             ),
             (
-                "TERRAIN & OVERDRIVE",
+                "TERRAIN & POWER-UPS",
                 config.COLOR_TERRAIN_BOOST,
                 [
                     ("Monolith Walls (Slate): Impassable barriers for both you & AI", config.COLOR_TEXT_SECONDARY),
-                    ("Boost Pads (Teal) or 15+ Cell Captures: Trigger OVERDRIVE", config.COLOR_TERRAIN_BOOST),
-                    ("Energy Nodes (Gold): Claim inside loops for +100 bonus pts", config.COLOR_TEXT_GOLD),
+                    ("Boost Pads (Teal) / 15+ Captures: Trigger OVERDRIVE", config.COLOR_TERRAIN_BOOST),
+                    ("Time-Freeze Orbs (Ice) & Energy Nodes (Gold): Freeze AI / +100", config.COLOR_TERRAIN_FREEZE),
                 ],
             ),
             (

@@ -177,6 +177,18 @@ class TerritoryManager:
                 self.set_terrain(nx, ny, config.TERRAIN_BONUS)
                 placed_nodes += 1
 
+        # 4. Place Time-Freeze Orbs
+        num_freezes = 2 + min(2, level // 2)
+        placed_freezes = 0
+        attempts = 0
+        while placed_freezes < num_freezes and attempts < 80:
+            attempts += 1
+            fx = random.randint(4, self.cols - 5)
+            fy = random.randint(4, self.rows - 5)
+            if is_safe_spot(fx, fy, min_player_dist=6):
+                self.set_terrain(fx, fy, config.TERRAIN_FREEZE)
+                placed_freezes += 1
+
         self.surface_dirty = True
 
     def paint_enemy_territory(self, cx: int, cy: int, radius: int = 1) -> None:

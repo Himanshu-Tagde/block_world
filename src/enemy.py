@@ -51,14 +51,25 @@ class Enemy:
         self.step_count: int = 0
         self.trail: List[Tuple[int, int]] = []
         self.trail_set: set[Tuple[int, int]] = set()
+        self.stun_timer: float = 0.0
+
+    def stun(self, duration: float) -> None:
+        """Stun this enemy for the given duration."""
+        self.stun_timer = max(self.stun_timer, duration)
 
     def clear_trail(self) -> None:
         """Clear this enemy's exposed trail."""
         self.trail.clear()
         self.trail_set.clear()
 
-    def update(self, dt: float, territory, player) -> None:
-        """Advance enemy movement and AI."""
+    def update(self, dt: float, territory, player, frozen: bool = False) -> None:
+        """Advance enemy movement and AI unless stunned or time-frozen."""
+        if self.stun_timer > 0.0:
+            self.stun_timer = max(0.0, self.stun_timer - dt)
+            return
+        if frozen:
+            return
+
         self.pulse_timer += dt
         self.move_timer += dt
 

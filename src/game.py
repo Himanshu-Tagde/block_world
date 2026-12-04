@@ -65,6 +65,8 @@ class Game:
         self.level_index: int = 0
         self.lives: int = config.INITIAL_LIVES
         self.last_bonus_points: int = 0
+        self.emp_charges: int = config.EMP_INITIAL_CHARGES
+        self.freeze_timer: float = 0.0
 
     @property
     def current_level_cfg(self) -> dict:
@@ -86,6 +88,8 @@ class Game:
         self.territory.reset(cx, cy, config.PLAYER_START_RADIUS)
         self.player.respawn(cx, cy)
         self.lives = config.INITIAL_LIVES
+        self.emp_charges = config.EMP_INITIAL_CHARGES
+        self.freeze_timer = 0.0
         self.effects.clear()
         if self.hud is not None:
             self.hud.display_pct = self.territory.get_capture_percentage()
@@ -191,6 +195,8 @@ class Game:
                 self.player.set_direction(config.DIR_LEFT)
             elif key in (pygame.K_d, pygame.K_RIGHT):
                 self.player.set_direction(config.DIR_RIGHT)
+            elif key == pygame.K_SPACE:
+                self.trigger_emp()
             elif key == pygame.K_ESCAPE:
                 self.sound.play("click")
                 self.state = STATE_PAUSED
@@ -260,6 +266,37 @@ class Game:
             cur = not bool(self.save_manager.get("glow_effects", True))
             self.save_manager.set("glow_effects", cur)
 
+    def trigger_emp(self) -> bool:
+        """Activate an EMP Shockwave around the player, stunning nearby enemies."""
+        if self.emp_charges <= 0 or not self.player.alive:
+            return False
+
+        self.emp_charges -= 1
+        px, py = self.player.grid_x, self.player.grid_y
+
+        for enemy in self.enemies:
+            dist = abs(enemy.grid_x - px) + abs(enemy.grid_y - py)
+            if dist <= config.EMP_RADIUS:
+                enemy.stun(config.EMP_STUN_SECONDS)
+
+        # Clear nearby enemy territory within radius 3
+        for dy in range(-3, 4):
+            for dx in range(-3, 4):
+                if abs(dx) + abs(dy) <= 3:
+                    gx, gy = px + dx, py + dy
+                    if self.territory.get_cell(gx, gy) == config.CELL_ENEMY:
+                        self.territory.set_cell(gx, gy, config.CELL_UNCLAIMED)
+
+        wx = (self.player.visual_x + 0.5) * config.CELL_SIZE
+        wy = (self.player.visual_y + 0.5) * config.CELL_SIZE
+        self.effects.spawn_shockwave(
+            wx, wy, max_radius=config.EMP_RADIUS * config.CELL_SIZE, color=config.COLOR_EMP
+        )
+        self.effects.spawn_burst(wx, wy, config.COLOR_EMP, count=20, speed=210.0)
+        self.effects.add_floating_text("EMP SHOCKWAVE!", wx, wy - 16, config.COLOR_EMP)
+        self.sound.play("capture")
+        return True
+
     def step_simulation(self, dt: float) -> None:
         """Public simulation step used by both the main loop and unit tests."""
         self._update_playing(dt)
@@ -267,13 +304,16 @@ class Game:
     def _update_playing(self, dt: float) -> None:
         self.scoring.update_survival(dt)
         self.effects.update(dt)
+        if self.freeze_timer > 0.0:
+            self.freeze_timer = max(0.0, self.freeze_timer - dt)
 
         stepped = self.player.update(dt, self.territory)
         if stepped:
             self._on_player_step()
 
+        is_frozen = self.freeze_timer > 0.0
         for enemy in self.enemies:
-            enemy.update(dt, self.territory, self.player)
+            enemy.update(dt, self.territory, self.player, frozen=is_frozen)
 
         eliminated = check_enemy_eliminations(self.player, self.enemies)
         if eliminated:
@@ -314,6 +354,15 @@ class Game:
             self.effects.spawn_burst(wx, wy, config.COLOR_TERRAIN_BOOST, count=10, speed=130.0)
             if not was_boosted:
                 self.effects.add_floating_text("HYPER BOOST!", wx, wy - 12, config.COLOR_TERRAIN_BOOST)
+        elif terrain_type == config.TERRAIN_FREEZE:
+            self.territory.set_terrain(px, py, config.TERRAIN_NORMAL)
+            self.freeze_timer = config.FREEZE_DURATION_SECONDS
+            wx = (px + 0.5) * config.CELL_SIZE
+            wy = (py + 0.5) * config.CELL_SIZE
+            self.effects.spawn_burst(wx, wy, config.COLOR_TERRAIN_FREEZE, count=18, speed=170.0)
+            self.effects.trigger_flash(config.COLOR_TERRAIN_FREEZE, intensity=45.0)
+            self.effects.add_floating_text("TIME FREEZE!", wx, wy - 14, config.COLOR_TERRAIN_FREEZE)
+            self.sound.play("capture")
 
         if cell != config.CELL_PLAYER:
             self.territory.set_cell(px, py, config.CELL_TRAIL)
@@ -352,6 +401,16 @@ class Game:
                     self.effects.add_floating_text(
                         "OVERDRIVE!", wx, wy - 30, config.COLOR_TEXT_GOLD
                     )
+
+                if (
+                    captured_count >= config.EMP_CHARGE_CAPTURE_THRESHOLD
+                    or info["bonus_nodes_claimed"] > 0
+                ):
+                    if self.emp_charges < config.EMP_MAX_CHARGES:
+                        self.emp_charges += 1
+                        self.effects.add_floating_text(
+                            "+1 EMP CHARGE!", wx, wy - 44, config.COLOR_EMP
+                        )
 
                 if info["blocked_by_enemies"]:
                     bx, by = info["blocked_by_enemies"][0]
@@ -444,6 +503,8 @@ class Game:
                 self.lives,
                 combo=self.scoring.combo,
                 overdrive_timer=self.player.boost_timer,
+                emp_charges=self.emp_charges,
+                freeze_timer=self.freeze_timer,
             )
             self.renderer.render(
                 self.screen,
@@ -453,6 +514,7 @@ class Game:
                 self.effects,
                 show_grid=bool(self.save_manager.get("show_grid", True)),
                 glow_effects=bool(self.save_manager.get("glow_effects", True)),
+                freeze_timer=self.freeze_timer,
             )
 
             if self.state == STATE_PAUSED:

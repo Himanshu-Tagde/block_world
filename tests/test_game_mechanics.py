@@ -220,6 +220,43 @@ class TestLevelProgression(unittest.TestCase):
         self.assertEqual(game.state, STATE_VICTORY)
         self.assertEqual(game.scoring.levels_completed, 1)
 
+    def test_emp_shockwave_stuns_nearby_enemies_and_consumes_charge(self) -> None:
+        game = Game(headless=True)
+        game.start_new_game()
+        self.assertEqual(game.emp_charges, config.EMP_INITIAL_CHARGES)
+
+        near_enemy = Enemy("patrol", game.player.grid_x + 3, game.player.grid_y)
+        far_enemy = Enemy("patrol", game.player.grid_x + 20, game.player.grid_y)
+        game.enemies = [near_enemy, far_enemy]
+
+        triggered = game.trigger_emp()
+        self.assertTrue(triggered)
+        self.assertEqual(game.emp_charges, config.EMP_INITIAL_CHARGES - 1)
+        self.assertGreater(near_enemy.stun_timer, 0.0)
+        self.assertEqual(far_enemy.stun_timer, 0.0)
+
+        # Stunned enemy does not move during update
+        nx, ny = near_enemy.grid_x, near_enemy.grid_y
+        near_enemy.update(0.5, game.territory, game.player)
+        self.assertEqual((near_enemy.grid_x, near_enemy.grid_y), (nx, ny))
+
+    def test_time_freeze_orb_freezes_enemies(self) -> None:
+        game = Game(headless=True)
+        game.start_new_game()
+        px, py = game.player.grid_x, game.player.grid_y
+        game.territory.set_terrain(px + 1, py, config.TERRAIN_FREEZE)
+        game.player.set_direction(config.DIR_RIGHT)
+        game.step_simulation(config.PLAYER_MOVE_DELAY + 0.001)
+
+        self.assertGreater(game.freeze_timer, 0.0)
+        self.assertEqual(game.territory.get_terrain(px + 1, py), config.TERRAIN_NORMAL)
+
+        # Frozen enemy does not move
+        enemy = game.enemies[0]
+        ex, ey = enemy.grid_x, enemy.grid_y
+        game.step_simulation(0.5)
+        self.assertEqual((enemy.grid_x, enemy.grid_y), (ex, ey))
+
 
 if __name__ == "__main__":
     unittest.main()
