@@ -1,13 +1,22 @@
 """Entry point for Neon Territory Survival (desktop and pygbag web/mobile)."""
 
 import asyncio
+import sys
 import traceback
 import pygame
-from src.game import Game
 
 
 async def main() -> None:
     try:
+        pygame.init()
+        if sys.platform == "emscripten":
+            screen = pygame.display.set_mode((1280, 720))
+            screen.fill((10, 12, 20))
+            pygame.display.flip()
+            await asyncio.sleep(0)
+
+        from src.game import Game
+
         game = Game()
         await game.run()
     except Exception:

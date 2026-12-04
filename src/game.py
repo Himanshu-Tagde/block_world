@@ -146,8 +146,9 @@ class Game:
 
     async def run(self) -> None:
         """Main 60 FPS game loop (async for pygbag web/mobile compatibility)."""
+        tick_fps = 0 if sys.platform == "emscripten" else config.FPS
         while self.running:
-            dt = self.clock.tick(config.FPS) / 1000.0
+            dt = self.clock.tick(tick_fps) / 1000.0
             dt = min(dt, 0.05)  # Cap delta time to prevent physics jumps
 
             self._handle_events()
