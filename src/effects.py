@@ -4,7 +4,10 @@ import math
 import random
 import struct
 import sys
-import wave
+try:
+    import wave
+except ImportError:
+    wave = None  # Not included in pygbag WebAssembly stdlib
 from pathlib import Path
 from typing import Dict, List, Tuple
 import pygame
@@ -20,6 +23,8 @@ def _generate_tone_wav(
     waveform: str = "sine",
 ) -> None:
     """Synthesize a simple retro arcade WAV file using the Python standard library."""
+    if wave is None:
+        return
     sample_rate = 22050
     num_samples = max(1, int(sample_rate * duration))
     filepath.parent.mkdir(parents=True, exist_ok=True)
