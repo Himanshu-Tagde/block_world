@@ -377,6 +377,9 @@ class HUD:
         self.font_value = pygame.font.SysFont("consolas", 20, bold=True)
         self.font_small = pygame.font.SysFont("consolas", 13, bold=True)
         self.display_pct: float = 0.0
+        self.pause_rect: pygame.Rect = pygame.Rect(0, 0, 0, 0)
+        self.emp_rect: pygame.Rect = pygame.Rect(0, 0, 0, 0)
+        self.touch_emp_rect: pygame.Rect = pygame.Rect(0, 0, 0, 0)
 
     def draw(
         self,
@@ -455,6 +458,7 @@ class HUD:
         emp_x = win_w - 318
         if emp_x > bar_x + bar_w + 8:
             emp_rect = pygame.Rect(emp_x, 10, 94, 44)
+            self.emp_rect = emp_rect
             pygame.draw.rect(screen, (20, 26, 44), emp_rect, border_radius=8)
             pygame.draw.rect(screen, (40, 56, 90), emp_rect, 1, border_radius=8)
             emp_lbl = self.font_label.render("EMP [SPC]", True, config.COLOR_TEXT_SECONDARY)
@@ -467,6 +471,8 @@ class HUD:
                     pygame.draw.circle(screen, (240, 225, 255), (ex, ey), 2)
                 else:
                     pygame.draw.circle(screen, (45, 52, 72), (ex, ey), 6, 1)
+        else:
+            self.emp_rect = pygame.Rect(0, 0, 0, 0)
 
         # Bar track
         pygame.draw.rect(
@@ -525,12 +531,35 @@ class HUD:
                 pts = [(cx, cy - 6), (cx + 6, cy), (cx, cy + 6), (cx - 6, cy)]
                 pygame.draw.polygon(screen, (45, 52, 72), pts, 1)
 
-        # Pause pill
+        # Pause pill (tappable on mobile & clickable on desktop)
         pause_rect = pygame.Rect(win_w - 102, 14, 88, 36)
+        self.pause_rect = pause_rect
         pygame.draw.rect(screen, (24, 32, 52), pause_rect, border_radius=8)
         pygame.draw.rect(screen, config.COLOR_PANEL_BORDER, pause_rect, 1, border_radius=8)
         pause_txt = self.font_small.render("ESC PAUSE", True, config.COLOR_TEXT_SECONDARY)
         screen.blit(pause_txt, pause_txt.get_rect(center=pause_rect.center))
+
+    def draw_touch_controls(self, screen: pygame.Surface, emp_charges: int) -> None:
+        """Draw a translucent bottom-right EMP tap button for mobile/touch play."""
+        win_w, win_h = screen.get_size()
+        radius = 34
+        cx = win_w - radius - 22
+        cy = win_h - radius - 22
+        self.touch_emp_rect = pygame.Rect(cx - radius, cy - radius, radius * 2, radius * 2)
+
+        btn_surf = pygame.Surface((radius * 2 + 4, radius * 2 + 4), pygame.SRCALPHA)
+        active = emp_charges > 0
+        fill_col = (*config.COLOR_EMP, 70) if active else (30, 38, 58, 55)
+        ring_col = (*config.COLOR_EMP, 190) if active else (70, 85, 115, 120)
+        pygame.draw.circle(btn_surf, fill_col, (radius + 2, radius + 2), radius)
+        pygame.draw.circle(btn_surf, ring_col, (radius + 2, radius + 2), radius, 2)
+        screen.blit(btn_surf, (cx - radius - 2, cy - radius - 2))
+
+        lbl_col = (240, 225, 255) if active else (110, 125, 155)
+        lbl = self.font_small.render("EMP", True, lbl_col)
+        cnt = self.font_label.render(f"x{emp_charges}", True, lbl_col)
+        screen.blit(lbl, lbl.get_rect(center=(cx, cy - 6)))
+        screen.blit(cnt, cnt.get_rect(center=(cx, cy + 12)))
 
     def _draw_stat_card(
         self,

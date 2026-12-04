@@ -257,6 +257,16 @@ class TestLevelProgression(unittest.TestCase):
         game.step_simulation(0.5)
         self.assertEqual((enemy.grid_x, enemy.grid_y), (ex, ey))
 
+    def test_swipe_steering_changes_player_direction(self) -> None:
+        game = Game(headless=True)
+        game.start_new_game()
+        game._process_swipe((100, 100))
+        game._process_swipe((150, 105))  # Right swipe
+        self.assertEqual(game.player.next_direction, config.DIR_RIGHT)
+        game.player.update(config.PLAYER_MOVE_DELAY)
+        game._process_swipe((150, 160))  # Down swipe
+        self.assertEqual(game.player.next_direction, config.DIR_DOWN)
+
 
 if __name__ == "__main__":
     unittest.main()

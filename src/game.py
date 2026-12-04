@@ -1,7 +1,8 @@
 """Main Game controller managing states, levels, loop, and coordination."""
 
+import asyncio
 import random
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 import pygame
 import config
 from src.collision import check_enemy_eliminations, check_player_collisions
@@ -67,6 +68,8 @@ class Game:
         self.last_bonus_points: int = 0
         self.emp_charges: int = config.EMP_INITIAL_CHARGES
         self.freeze_timer: float = 0.0
+        self._swipe_anchor: Optional[Tuple[int, int]] = None
+        self._active_finger: Optional[int] = None
 
     @property
     def current_level_cfg(self) -> dict:
@@ -137,8 +140,8 @@ class Game:
                 spawns.append((rx, ry))
         return spawns
 
-    def run(self) -> None:
-        """Main 60 FPS game loop."""
+    async def run(self) -> None:
+        """Main 60 FPS game loop (async for pygbag web/mobile compatibility)."""
         while self.running:
             dt = self.clock.tick(config.FPS) / 1000.0
             dt = min(dt, 0.05)  # Cap delta time to prevent physics jumps
@@ -147,6 +150,7 @@ class Game:
             if self.state == STATE_PLAYING:
                 self._update_playing(dt)
             self._render()
+            await asyncio.sleep(0)
 
         self.save_manager.update_high_score(
             self.scoring.high_score, self.current_level_cfg["level"]
@@ -184,6 +188,39 @@ class Game:
                 self._handle_keydown(event.key)
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 self._handle_mouse_click(event.pos)
+            elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+                self._swipe_anchor = None
+            elif event.type == pygame.MOUSEMOTION and self.state == STATE_PLAYING:
+                if pygame.mouse.get_pressed()[0] and self._swipe_anchor is not None:
+                    self._process_swipe(event.pos)
+            elif event.type == pygame.FINGERDOWN and self.state == STATE_PLAYING:
+                if self.screen is not None:
+                    w, h = self.screen.get_size()
+                    self._active_finger = event.finger_id
+                    self._swipe_anchor = (int(event.x * w), int(event.y * h))
+            elif event.type == pygame.FINGERMOTION and self.state == STATE_PLAYING:
+                if self.screen is not None and event.finger_id == self._active_finger:
+                    w, h = self.screen.get_size()
+                    self._process_swipe((int(event.x * w), int(event.y * h)))
+            elif event.type == pygame.FINGERUP:
+                if event.finger_id == self._active_finger:
+                    self._active_finger = None
+                    self._swipe_anchor = None
+
+    def _process_swipe(self, pos: Tuple[int, int]) -> None:
+        """Convert touch/mouse swipe gestures into 4-way grid steering."""
+        if self._swipe_anchor is None:
+            self._swipe_anchor = pos
+            return
+        dx = pos[0] - self._swipe_anchor[0]
+        dy = pos[1] - self._swipe_anchor[1]
+        if max(abs(dx), abs(dy)) < 22:
+            return
+        if abs(dx) > abs(dy):
+            self.player.set_direction(config.DIR_RIGHT if dx > 0 else config.DIR_LEFT)
+        else:
+            self.player.set_direction(config.DIR_DOWN if dy > 0 else config.DIR_UP)
+        self._swipe_anchor = pos
 
     def _handle_keydown(self, key: int) -> None:
         if self.state == STATE_PLAYING:
@@ -208,6 +245,21 @@ class Game:
             self.state = STATE_MENU
 
     def _handle_mouse_click(self, pos: Tuple[int, int]) -> None:
+        if self.state == STATE_PLAYING:
+            if self.hud is not None:
+                if self.hud.pause_rect.collidepoint(pos):
+                    self.sound.play("click")
+                    self.state = STATE_PAUSED
+                    return
+                if (
+                    self.hud.emp_rect.collidepoint(pos)
+                    or self.hud.touch_emp_rect.collidepoint(pos)
+                ):
+                    self.trigger_emp()
+                    return
+            self._swipe_anchor = pos
+            return
+
         action = None
         if self.state == STATE_MENU:
             action = self.menu.handle_click(self.menu.main_buttons, pos)
@@ -516,6 +568,8 @@ class Game:
                 glow_effects=bool(self.save_manager.get("glow_effects", True)),
                 freeze_timer=self.freeze_timer,
             )
+            if self.state == STATE_PLAYING:
+                self.hud.draw_touch_controls(self.screen, self.emp_charges)
 
             if self.state == STATE_PAUSED:
                 self.menu.draw_pause_menu(self.screen)
